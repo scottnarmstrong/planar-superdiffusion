@@ -1,0 +1,3 @@
+{"challenge_module": "Comparator.Main.Challenge", "solution_module": "Comparator.Main.Solution",
+  "theorem_names": ["PlanarASDComparator.Main.main"], "definition_names": [],
+  "permitted_axioms": ["propext", "Quot.sound", "Classical.choice"], "enable_nanoda": true}

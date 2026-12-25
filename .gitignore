@@ -1,0 +1,6 @@
+/lean/.lake/
+/lean/build.log
+*.olean
+*.ilean
+__pycache__/
+*.pyc

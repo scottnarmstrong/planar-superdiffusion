@@ -1,0 +1,45 @@
+\documentclass[border=8pt]{standalone}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\usepackage{amsmath,amssymb}
+\usepackage[scaled]{helvet}
+\renewcommand{\familydefault}{\sfdefault}
+\definecolor{ink}{HTML}{191919}\definecolor{line}{HTML}{8a8a8a}
+\definecolor{blue}{HTML}{257DE0}
+\pagecolor{white}
+\begin{document}
+\begin{tikzpicture}[
+  box/.style={draw=line,line width=.7pt,rounded corners=3pt,align=center,text=ink,minimum height=1.45cm,minimum width=3.7cm,inner xsep=6pt,font=\small,fill=white},
+  thm/.style={box,fill=blue!10,draw=blue},
+  ar/.style={-{Stealth[length=2.4mm]},line width=.8pt,draw=line},x=1cm,y=1cm]
+\node[box] (P1) at (0,3.0) {\textbf{1. Crossings}\\$p_n\asymp3^{-\alpha n}$};
+\node[box] (P2) at (0,0) {\textbf{2. Counting}\\long contours visit\\$r^{-D}$ squares};
+\node[box] (P3) at (0,-4.5) {\textbf{3. Coarse-grained inverse}\\its mean controls\\all moments};
+\node[thm] (A) at (5.6,3.0) {\textbf{Theorem A}\\$0<\alpha<1-\gamma$};
+\node[box] (P4) at (5.6,0.9) {\textbf{4. Barrier}\\a wall from contours};
+\node[box] (P5) at (5.6,-0.9) {\textbf{5. Function on contours}\\with $s$ derivatives};
+\node[box] (P6) at (5.6,-2.7) {\textbf{6. Insertion}\\$D-\gamma\le2-2s$};
+\node[box] (P7) at (5.6,-4.5) {\textbf{7. Borderline case}\\$2\gamma=D$};
+\node[thm] (B) at (11.2,-0.9) {\textbf{Theorem B}\\the effective diffusivity\\$\nu^{F_+/\gamma}$};
+\node[box] (P8) at (11.2,-4.5) {\textbf{8. The particle}\\spreads, does not run\\ahead or come back};
+\node[thm] (D) at (16.2,-0.9) {\textbf{Theorem D}\\sharp law for $2\gamma<D$};
+\node[thm] (C) at (16.2,-4.5) {\textbf{Theorem C}\\$|X_t|=t^{1/z+o(1)}$};
+\draw[ar] (P1) -- (P2);
+\draw[ar] (P1) -- (A);
+\draw[ar] (P2.north east) to[out=25,in=215] (A.south west);
+\draw[ar] (P2.east) to[out=10,in=180] (P4.west);
+\draw[ar] (P2.east) to[out=-10,in=180] (P5.west);
+\draw[ar] (P2.east) to[out=-35,in=180] (P6.west);
+\draw[ar] (P3.east) to[out=40,in=200] ([yshift=-3mm]P5.west);
+\draw[ar] (P3) -- (P7);
+\draw[ar] (P4.east) to[out=0,in=150] (B.west);
+\draw[ar] (P5.east) -- (B.west);
+\draw[ar] (P6.east) to[out=0,in=210] (B.west);
+\draw[ar] (P7.east) to[out=0,in=235] (B.south west);
+\draw[ar] (B) -- (P8);
+\draw[ar] (P3.south) to[out=-90,in=180] (2.0,-6.1) -- (9.2,-6.1) to[out=0,in=-90] (P8.south);
+\draw[ar] (P8.east) to[out=10,in=230] (D.south west);
+\draw[ar] (P8) -- (C);
+\draw[ar] ([yshift=2mm]P4.east) to[out=15,in=90] (13.6,-1.6) to[out=-90,in=30] (P8.north east);
+\end{tikzpicture}
+\end{document}

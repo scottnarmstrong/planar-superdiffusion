@@ -1,0 +1,82 @@
+name: Prepare a runner for the Lean build
+description: >-
+  Frees disk space on a hosted runner, adds a swap file, installs the toolchain
+  of lean/lean-toolchain, fetches the dependencies at the revisions of
+  lean/lake-manifest.json and the Mathlib cache.
+inputs:
+  min-free-gib:
+    description: Fail at once if less disk than this is free after cleaning.
+    default: "40"
+  swap-gib:
+    description: Size of the swap file, if the disk allows it.
+    default: "16"
+runs:
+  using: composite
+  steps:
+    # Only remove preinstalled, unused SDKs on disposable hosted runners. The
+    # system Python is kept.
+    - name: Free runner disk space
+      shell: bash
+      env:
+        MIN_FREE_GIB: ${{ inputs.min-free-gib }}
+      run: |
+        set -Eeuo pipefail
+        if [[ "${RUNNER_ENVIRONMENT:-}" == github-hosted ]]; then
+          df -h .
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL \
+            /usr/local/.ghcup /usr/share/swift /usr/local/share/powershell /usr/local/share/chromium \
+            /usr/local/share/boost /usr/lib/jvm /usr/local/julia* /opt/microsoft /opt/google /opt/az \
+            /opt/pipx /usr/lib/google-cloud-sdk /usr/local/aws-cli /usr/local/aws-sam-cli \
+            /usr/share/miniconda /opt/hostedtoolcache/go /opt/hostedtoolcache/PyPy \
+            /opt/hostedtoolcache/Ruby /opt/hostedtoolcache/Java_*
+          sudo docker image prune --all --force > /dev/null || true
+        fi
+        df -h .
+        available_kib="$(df -Pk . | awk 'NR==2 {print $4}')"
+        test "$available_kib" -ge $(( MIN_FREE_GIB * 1048576 ))
+
+    # Several Lean processes run at once, some using 3 GB or more, on a runner
+    # with 16 GB of memory. A swap file turns an out-of-memory kill into a slow
+    # step. It never takes the disk that the build needs.
+    - name: Add swap
+      shell: bash
+      env:
+        MIN_FREE_GIB: ${{ inputs.min-free-gib }}
+        SWAP_GIB: ${{ inputs.swap-gib }}
+      run: |
+        set -Eeuo pipefail
+        gib=1048576
+        mnt_free_kib="$( (df -Pk /mnt 2>/dev/null || true) | awk 'NR==2 {print $4}')"
+        mnt_free_kib="${mnt_free_kib:-0}"
+        if [[ -d /mnt && "$(stat -c %d /mnt)" == "$(stat -c %d .)" ]]; then
+          swap_gib=$(( (mnt_free_kib - MIN_FREE_GIB * gib) / gib ))
+          (( swap_gib > SWAP_GIB )) && swap_gib=$SWAP_GIB
+        elif (( mnt_free_kib >= (SWAP_GIB + 4) * gib )); then
+          swap_gib=$SWAP_GIB
+        else
+          swap_gib=0
+        fi
+        if [[ "${RUNNER_ENVIRONMENT:-}" == github-hosted ]] && (( swap_gib >= 2 )); then
+          sudo fallocate -l "${swap_gib}G" /mnt/ci-swap
+          sudo chmod 600 /mnt/ci-swap
+          sudo mkswap /mnt/ci-swap
+          sudo swapon /mnt/ci-swap
+        else
+          echo "No swap file added."
+        fi
+        df -h .
+        free -h
+
+    # The toolchain of lean/lean-toolchain, the dependencies at the revisions of
+    # lean/lake-manifest.json, and Mathlib's own build cache. Nothing is built
+    # here; the action's GitHub cache is off (the workflows keep their own).
+    - name: Set up Lean and the Mathlib cache
+      uses: leanprover/lean-action@38fbc41a8c28c4cbaec22d7f7de508ec2e7c0dd9 # v1.5.0
+      with:
+        lake-package-directory: lean
+        auto-config: "false"
+        build: "false"
+        test: "false"
+        lint: "false"
+        use-mathlib-cache: "true"
+        use-github-cache: "false"

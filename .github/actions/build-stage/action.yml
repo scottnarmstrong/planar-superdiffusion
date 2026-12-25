@@ -1,0 +1,106 @@
+name: One stage of the Lean build
+description: >-
+  Restores the most recent build of this commit (or, failing that, of an
+  earlier commit), builds the libraries PlanarASD and Comparator for at
+  most the given number of minutes, and saves what was built, so that the next
+  stage, or a re-run, continues from there.
+inputs:
+  stage:
+    description: Stage number, part of the cache key.
+    required: true
+  minutes:
+    description: Time limit of the build step.
+    required: true
+  final:
+    description: '"true" if running out of time is a failure.'
+    default: "false"
+outputs:
+  done:
+    description: '"true" if everything is built, "false" if the time ran out.'
+    value: ${{ steps.build.outputs.done }}
+runs:
+  using: composite
+  steps:
+    - name: Cache key
+      id: key
+      shell: bash
+      run: |
+        base="planar-sd-lean-$(cat lean/lean-toolchain lean/lake-manifest.json | sha256sum | cut -c1-16)"
+        echo "base=$base" >> "$GITHUB_OUTPUT"
+        echo "key=$base-$GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-${{ inputs.stage }}" >> "$GITHUB_OUTPUT"
+
+    # The key is new, so the most recent entry matching a restore key is used:
+    # the previous stage of this attempt, then an earlier attempt of this run,
+    # then any run of this commit, then any commit with the same toolchain and
+    # dependencies, then any commit at all. Lake rebuilds whatever is out of
+    # date, so an older entry only costs time.
+    - name: Restore the build
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          lean/.lake/build
+          lean/.lake/packages/CoarseGraining/.lake/build
+          lean/.lake/packages/MarkovProcess/.lake/build
+        key: ${{ steps.key.outputs.key }}
+        restore-keys: |
+          ${{ steps.key.outputs.base }}-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}-
+          ${{ steps.key.outputs.base }}-${{ github.sha }}-${{ github.run_id }}-
+          ${{ steps.key.outputs.base }}-${{ github.sha }}-
+          ${{ steps.key.outputs.base }}-
+          planar-sd-lean-
+
+    # `timeout` stops Lake and the Lean processes it started; a module whose
+    # compilation was cut short has no trace and is compiled again next time.
+    - name: Build
+      id: build
+      shell: bash
+      env:
+        MINUTES: ${{ inputs.minutes }}
+      run: |
+        set -uo pipefail
+        cd lean
+        timeout --signal=TERM --kill-after=120 "${MINUTES}m" lake build PlanarASD Comparator 2>&1 \
+          | tee "$RUNNER_TEMP/build-stage.log"
+        status=${PIPESTATUS[0]}
+        echo "status=$status" >> "$GITHUB_OUTPUT"
+        if (( status == 0 )); then
+          echo "done=true" >> "$GITHUB_OUTPUT"
+        else
+          echo "done=false" >> "$GITHUB_OUTPUT"
+        fi
+        if (( status == 124 || status == 137 )); then
+          echo "The build ran out of time; the next stage continues from what was built."
+          pkill -TERM -x lean || true
+          sleep 20
+        fi
+        df -h .
+        du -sh .lake/build .lake/packages/*/.lake/build 2>/dev/null || true
+
+    # Saved whether the build finished, ran out of time or failed, so that no
+    # work is lost.
+    - name: Save the build
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          lean/.lake/build
+          lean/.lake/packages/CoarseGraining/.lake/build
+          lean/.lake/packages/MarkovProcess/.lake/build
+        key: ${{ steps.key.outputs.key }}
+
+    - name: Result of the stage
+      shell: bash
+      env:
+        STATUS: ${{ steps.build.outputs.status }}
+        FINAL: ${{ inputs.final }}
+      run: |
+        if (( STATUS == 0 )); then
+          echo "Everything is built."
+        elif (( STATUS == 124 || STATUS == 137 )) && [[ $FINAL != true ]]; then
+          echo "Out of time; continuing in the next stage."
+        elif (( STATUS == 124 || STATUS == 137 )); then
+          echo "Out of time in the last stage; re-run the workflow to continue from the saved build."
+          exit 1
+        else
+          echo "The build failed (status $STATUS)."
+          exit 1
+        fi

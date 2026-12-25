@@ -1,0 +1,142 @@
+name: Build and verify
+
+# Builds the Lean libraries PlanarASD and Comparator, with CoarseGraining and
+# MarkovProcess compiled here and Mathlib taken from its own build cache, and
+# then checks:
+#   - the sources: no `sorry`, no axiom, no option which bypasses the kernel;
+#   - no warning in the files of the project, except the intentional `sorry` in
+#     Comparator/Main/Challenge.lean;
+#   - the axioms of the main results: propext, Classical.choice, Quot.sound.
+# A cold build can be longer than GitHub's six-hour limit for one job, so it
+# runs in up to three stages, each continuing from what the previous one saved.
+"on":
+  push:
+    branches: [main]
+    paths-ignore:
+      - "paper/**"
+      - "story/**"
+      - "figures/**"
+      - "**.md"
+      - "formalization.yaml"
+      - "CITATION.cff"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A build in progress is never cancelled: what it saves is where the next run
+# starts.
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  stage-1:
+    name: Build (stage 1)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    outputs:
+      done: ${{ steps.stage.outputs.done }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/prepare
+      - id: stage
+        uses: ./.github/actions/build-stage
+        with:
+          stage: "1"
+          minutes: "300"
+
+  stage-2:
+    name: Build (stage 2)
+    needs: stage-1
+    if: needs.stage-1.outputs.done == 'false'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    outputs:
+      done: ${{ steps.stage.outputs.done }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/prepare
+      - id: stage
+        uses: ./.github/actions/build-stage
+        with:
+          stage: "2"
+          minutes: "300"
+
+  stage-3:
+    name: Build (stage 3)
+    needs: stage-2
+    if: needs.stage-2.outputs.done == 'false'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    outputs:
+      done: ${{ steps.stage.outputs.done }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/prepare
+      - id: stage
+        uses: ./.github/actions/build-stage
+        with:
+          stage: "3"
+          minutes: "300"
+          final: "true"
+
+  checks:
+    name: Sources, warnings and axioms
+    needs: [stage-1, stage-2, stage-3]
+    if: >-
+      always() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') &&
+      (needs.stage-1.outputs.done == 'true' || needs.stage-2.outputs.done == 'true' ||
+      needs.stage-3.outputs.done == 'true')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    defaults:
+      run:
+        shell: bash
+        working-directory: lean
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check the sources
+        run: python3 scripts/check-sources.py
+
+      - uses: ./.github/actions/prepare
+      - uses: ./.github/actions/restore-build
+        with:
+          sha: ${{ github.sha }}
+          run-id: ${{ github.run_id }}
+          run-attempt: ${{ github.run_attempt }}
+
+      # Everything is built, so Lake only replays the messages that the
+      # compilations recorded.
+      - name: Build (nothing left to compile)
+        timeout-minutes: 60
+        run: |
+          set -o pipefail
+          lake build PlanarASD Comparator 2>&1 | tee "$RUNNER_TEMP/build.log"
+
+      # The warning of the Challenge must be there: it shows that the recorded
+      # messages were replayed.
+      - name: No warnings
+        run: |
+          python3 - "$RUNNER_TEMP/build.log" <<'PY'
+          import re, sys
+          own = re.compile(r"^(?:warning|error): (?:\./)*(PlanarASD|Comparator)[/.]")
+          challenge = re.compile(r"^warning: (?:\./)*Comparator/Main/Challenge\.lean:\d+:\d+: declaration uses .sorry.$")
+          lines = [l.rstrip("\n") for l in open(sys.argv[1], encoding="utf-8", errors="replace")]
+          expected = sum(bool(challenge.match(l)) for l in lines)
+          bad = [l for l in lines if own.match(l) and not challenge.match(l)]
+          print("\n".join(bad))
+          print(f"{len(bad)} warnings in the project; intentional sorry of the Challenge: {expected}")
+          sys.exit(1 if bad or expected != 1 else 0)
+          PY
+
+      - name: Check the axioms of the main results
+        run: python3 scripts/check-axioms.py

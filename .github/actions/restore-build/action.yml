@@ -1,0 +1,38 @@
+name: Restore a finished Lean build
+description: >-
+  Restores the build that a "Build and verify" run saved for a commit: the most
+  recent entry of the given run and attempt, then of the given run, then of the
+  commit. Fails if there is none.
+inputs:
+  sha:
+    description: The commit that was built.
+    required: true
+  run-id:
+    description: The id of the "Build and verify" run.
+    required: true
+  run-attempt:
+    description: Its attempt.
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Cache key
+      id: key
+      shell: bash
+      run: |
+        base="planar-sd-lean-$(cat lean/lean-toolchain lean/lake-manifest.json | sha256sum | cut -c1-16)"
+        echo "base=$base" >> "$GITHUB_OUTPUT"
+
+    - name: Restore the build
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          lean/.lake/build
+          lean/.lake/packages/CoarseGraining/.lake/build
+          lean/.lake/packages/MarkovProcess/.lake/build
+        key: ${{ steps.key.outputs.base }}-${{ inputs.sha }}-${{ inputs.run-id }}-${{ inputs.run-attempt }}-restore
+        restore-keys: |
+          ${{ steps.key.outputs.base }}-${{ inputs.sha }}-${{ inputs.run-id }}-${{ inputs.run-attempt }}-
+          ${{ steps.key.outputs.base }}-${{ inputs.sha }}-${{ inputs.run-id }}-
+          ${{ steps.key.outputs.base }}-${{ inputs.sha }}-
+        fail-on-cache-miss: true

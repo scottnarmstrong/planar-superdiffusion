@@ -1,0 +1,159 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/mathlib-initiative/formalization.yaml/main/schema/formalization.schema.json
+version: "v0.4"
+
+project:
+  name: "Superdiffusion and contour lines in planar random flows"
+  description: >-
+    A Lean 4 / Mathlib formalization of the paper
+    "Superdiffusion and contour lines in planar random flows" (2026, included as
+    paper/planar-superdiffusion.pdf). A particle diffuses in the plane and is
+    carried by a random incompressible flow with a self-similar Gaussian stream
+    function with exponent gamma in (0,1). The paper proves a power law for the
+    crossing probabilities of the stream function, with an exponent which gives
+    the box dimension of its contour lines (Theorem A, Corollary 1.1), the
+    growth of the effective diffusivity as the molecular diffusivity tends to
+    zero (Theorem B), and the superdiffusive motion of the particle for almost
+    every stream function, with the exponent 1/z (Theorem C) and with bounds
+    without logarithmic loss in one range of gamma (Theorem D).
+  authors:
+    - "Scott Armstrong"
+    - "Ahmed Bou-Rabee"
+    - "Tuomo Kuusi"
+  responsible_maintainers:
+    - "Scott Armstrong"
+  license: "Apache-2.0"
+
+classification:
+  arxiv: ["math.AP", "math.PR"]
+  msc2020: ["60K37", "60G15", "35B27", "82B28", "60J60"]
+
+sources:
+  - title: "Superdiffusion and contour lines in planar random flows"
+    authors: []
+    type: "article"
+    location: "paper/planar-superdiffusion.pdf: Theorems A, B, C and D, Corollary 1.1, Propositions 3.1 to 3.7, and the lemmas of Sections 4 to 13"
+    relationship: "formalizes"
+    note: >-
+      lean/docs/correspondence.md maps the statements of the paper to the Lean
+      declarations, and lean/docs/differences.md lists the differences.
+    license: "all rights reserved; included for reference, not covered by the Apache-2.0 license of the code"
+    author_endorsement: "n/a"
+
+related_formalizations:
+  - id: "https://github.com/scottnarmstrong/CoarseGraining"
+    relationship: "builds-on"
+    note: "Required at commit 310d1a6bab3ba2d398cdaffec32f3c9d4b5a24be. Used in proofs only."
+  - id: "https://github.com/scottnarmstrong/MarkovProcess"
+    relationship: "builds-on"
+    note: "Required at commit 666cda029098a1106914fc9fa7abd1727573284a. Used in proofs only, for the construction of the diffusion."
+
+status:
+  scope: >-
+    Complete. Theorems A, B, C and D and Corollary 1.1 are proved with
+    everything which they use. The seven propositions of Section 3 and the
+    lemmas of the paper are formal statements with proofs as well, with the
+    exceptions listed in lean/docs/differences.md.
+  sorry_count: 0
+  sorry_in_definitions: 0
+  axioms: ["propext", "Classical.choice", "Quot.sound"]
+  main_results:
+    - declaration: "PlanarASD.TheoremA.proof"
+      file: "lean/PlanarASD/Proofs/Closing/Close10.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "lean/Comparator/Main/comparator.json"
+      literature_dependencies: []
+    - declaration: "PlanarASD.ContourDimension.proof"
+      file: "lean/PlanarASD/Proofs/Closing/Close13.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "lean/Comparator/Main/comparator.json"
+      literature_dependencies: []
+    - declaration: "PlanarASD.TheoremB.proof"
+      file: "lean/PlanarASD/Proofs/Closing/Close15.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "lean/Comparator/Main/comparator.json"
+      literature_dependencies: []
+    - declaration: "PlanarASD.TheoremC.proof"
+      file: "lean/PlanarASD/Proofs/Closing/Close16.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "lean/Comparator/Main/comparator.json"
+      literature_dependencies: []
+    - declaration: "PlanarASD.TheoremD.proof"
+      file: "lean/PlanarASD/Proofs/Closing/Close16.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "lean/Comparator/Main/comparator.json"
+      literature_dependencies: []
+    - declaration: "PlanarASDComparator.Main.main"
+      file: "lean/Comparator/Main/Solution.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "lean/Comparator/Main/comparator.json"
+      literature_dependencies: []
+
+automation:
+  methods:
+    - method: "agent"
+      models:
+        - "claude-opus-5-6"
+        - "claude-sonnet-5-6"
+      framework: "Claude Code, directed by Scott Armstrong."
+      tool_setup: >-
+        Lean 4 and Mathlib, with CoarseGraining and MarkovProcess. The Lean
+        statements of the main theorems and their definitions were compared
+        with the paper by agents who had not written them, and then fixed.
+      cost:
+        spend_usd: "not separately tracked (subscription-based usage)"
+        hardware: "one shared Linux machine"
+  notes: >-
+    The Lean code was written by the listed models; some background files are
+    adapted from earlier projects to which other models contributed. Every proof
+    is checked by the Lean kernel. The paper was written by AI agents, as its
+    Section 1.7 states.
+
+fidelity:
+  divergences: >-
+    See lean/docs/differences.md for internal statements and proofs, and
+    lean/docs/theorems.md for the main theorems. In the theorems: the diffusion
+    is a family of laws on paths which exist for all times, so its uniqueness is
+    among processes which do not explode; and its generator is described by
+    resolvents in squares, which is equivalent to the definition in the paper.
+
+review:
+  status: "ai-reviewed"
+  notes: >-
+    Lean checks each proof against its formal statement. The statements of the
+    main results were compared with the paper clause by clause by AI agents who
+    had not written them. This is not external peer review.
+
+alignment:
+  namespace: "PlanarASD"
+  correspondence_table: "lean/docs/correspondence.md"
+  statements:
+    - source: "Theorem A (crossing probabilities)"
+      lean: "PlanarASD.TheoremA.Stmt"
+      module: "PlanarASD.Statements.Main"
+      status: "proved"
+    - source: "Corollary 1.1 (dimension of the contours)"
+      lean: "PlanarASD.ContourDimension.Stmt"
+      module: "PlanarASD.Statements.Main"
+      status: "proved"
+    - source: "Theorem B (the effective diffusivity)"
+      lean: "PlanarASD.TheoremB.Stmt"
+      module: "PlanarASD.Statements.Main"
+      status: "proved"
+    - source: "Theorem C (the motion of the particle)"
+      lean: "PlanarASD.TheoremC.Stmt"
+      module: "PlanarASD.Statements.Main"
+      status: "proved"
+    - source: "Theorem D (bounds without loss for F < 0)"
+      lean: "PlanarASD.TheoremD.Stmt"
+      module: "PlanarASD.Statements.Main"
+      status: "proved"
+
+acknowledgements: >-
+  Built on Lean 4 and Mathlib, and on the formalizations CoarseGraining and
+  MarkovProcess.

@@ -1,0 +1,30 @@
+cff-version: 1.2.0
+message: "If you use the paper or the formalization, please cite this repository."
+title: "planar-superdiffusion: superdiffusion and contour lines in planar random flows, with a Lean 4 formalization"
+type: software
+authors:
+  - family-names: Armstrong
+    given-names: Scott
+  - family-names: Bou-Rabee
+    given-names: Ahmed
+  - family-names: Kuusi
+    given-names: Tuomo
+abstract: >-
+  The paper "Superdiffusion and contour lines in planar random flows", a guide to its proof, and a
+  complete formalization in Lean 4 and Mathlib. A particle diffuses in the plane and is
+  carried by a random incompressible flow, whose stream function is a self-similar Gaussian
+  field. The paper proves that the particle moves superdiffusively for almost every stream
+  function, and determines the exponent in terms of the box dimension of the contour lines of
+  the stream function.
+keywords:
+  - superdiffusion
+  - random flows
+  - Gaussian fields
+  - contour lines
+  - renormalization group
+  - coarse-graining
+  - Lean
+  - mathlib
+  - formal verification
+license: Apache-2.0
+repository-code: "https://github.com/scottnarmstrong/planar-superdiffusion"
